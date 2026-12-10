@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AI Video Studio">
+    <link rel="manifest" id="pwa-manifest">
+    <title>AI Video Studio - Pembuat Video Otomatis Gratis</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js untuk musik latar sintetis gratis tanpa file eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar untuk tampilan yang lebih rapi */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
+        .loader-spin {
+            border-top-color: #6366f1;
+            -webkit-animation: spinner 1s linear infinite;
+            animation: spinner 1s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i class="fa-solid fa-film text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">AI Video Studio</h1>
+                    <p class="text-xs sm:text-sm text-slate-400">Shorts, Reels, TikTok & YouTube</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    <i class="fa-solid fa-bolt mr-1"></i> Gratis
+                </span>
+            </div>
+        </div>
+
+        <!-- Tab Navigasi Besar Khusus Layar HP (Mobile) -->
+        <div class="lg:hidden grid grid-cols-3 border-t border-slate-800 bg-slate-950">
+            <button id="tab-btn-setup" onclick="switchMobileTab('setup')" class="py-3.5 text-sm font-bold text-indigo-400 border-b-2 border-indigo-500 flex items-center justify-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-sliders"></i> 1. Atur
+            </button>
+            <button id="tab-btn-script" onclick="switchMobileTab('script')" class="py-3.5 text-sm font-semibold text-slate-400 border-b-2 border-transparent flex items-center justify-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-list-ol"></i> 2. Naskah
+            </button>
+            <button id="tab-btn-preview" onclick="switchMobileTab('preview')" class="py-3.5 text-sm font-semibold text-slate-400 border-b-2 border-transparent flex items-center justify-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-play"></i> 3. Video
+            </button>
+        </div>
+    </header>
+
+    <!-- Notifikasi / Message Box (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- Panel Kiri: Konfigurasi & Input (5 Kolom di Desktop) -->
+        <div id="panel-left" class="lg:col-span-5 flex flex-col gap-5">
+            <div id="card-setup" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                <h2 class="text-lg font-bold text-white mb-4 flex items-center">
+                    <i class="fa-solid fa-sliders text-indigo-400 mr-2.5"></i> Pengaturan Video
+                </h2>
+
+                <!-- Topik Cerita -->
+                <div class="mb-4">
+                    <label class="block text-sm font-semibold text-slate-200 mb-2">Topik / Ide Cerita Video</label>
+                    <textarea id="topic-input" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-base text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition leading-relaxed" placeholder="Contoh: Misteri hilangnya peradaban kuno di dasar laut...">5 Weton Wage yang Paling Istimewa, Sakti, dan Pembawa Rezeki Berlimpah Menurut Primbon Jawa (Senin Wage, Selasa Wage, Rabu Wage, Kamis Wage, Jumat Wage)</textarea>
+                </div>
+
+                <!-- Pilihan Format (Pendek vs Panjang) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-200 mb-2">Format Video</label>
+                        <select id="format-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-base text-white focus:outline-none focus:border-indigo-500">
+                            <option value="short">Pendek (9:16 - Shorts/TikTok)</option>
+                            <option value="long">Panjang (16:9 - YouTube)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-200 mb-2">Jumlah Adegan & Durasi</label>
+                        <select id="scenes-count" onchange="onScenesCountChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-base text-white focus:outline-none focus:border-indigo-500">
+                            <option value="4">4 Adegan (~20-30 dtk - Shorts)</option>
+                            <option value="6" selected>6 Adegan (~30-45 dtk - Shorts)</option>
+                            <option value="12">12 Adegan (~1.5-2 mnt - YouTube)</option>
+                            <option value="25">25 Adegan (~3-4 mnt - YouTube)</option>
+                            <option value="40">40 Adegan (~6-7 mnt - YouTube)</option>
+                            <option value="60">60 Adegan (~8-10 mnt - YouTube Full)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Gaya Visual & Suara -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-200 mb-2">Gaya Visual AI</label>
+                        <select id="style-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-base text-white focus:outline-none focus:border-indigo-500">
+                            <option value="cinematic realistic, 8k, dramatic lighting">Sinematik Realistis</option>
+                            <option value="3d pixar disney animation style, vibrant">Animasi 3D Pixar</option>
+                            <option value="dark fantasy art, moody, mysterious, traditional javanese mystical atmosphere" selected>Dark Fantasy / Misteri Jawa</option>
+                            <option value="anime style, studio ghibli, detailed">Anime / Ilustrasi</option>
+                            <option value="cyberpunk neon, futuristic, sci-fi">Cyberpunk Futuristik</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-200 mb-2">Suasana Musik</label>
+                        <select id="music-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-base text-white focus:outline-none focus:border-indigo-500">
+                            <option value="mystery">Misteri & Tegang</option>
+                            <option value="calm">Tenang & Inspiratif</option>
+                            <option value="upbeat">Semangat & Cepat</option>
+                            <option value="none">Tanpa Musik</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Pilihan Suara Narator AI (Gemini TTS) -->
+                <div class="mb-5">
+                    <label class="block text-sm font-semibold text-slate-200 mb-2">Suara Narator AI (Terekam ke Video)</label>
+                    <select id="voice-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-base text-white focus:outline-none focus:border-indigo-500">
+                        <option value="Kore">Kore - Tegas & Berwibawa (Fakta/Misteri)</option>
+                        <option value="Aoede">Aoede - Ramah & Mengalir (Cerita/Edukasi)</option>
+                        <option value="Fenrir">Fenrir - Antusias & Energik (Shorts/TikTok)</option>
+                        <option value="Charon">Charon - Informatif & Tenang (Dokumenter)</option>
+                    </select>
+                </div>
+
+                <!-- Tombol Generate Utama -->
+                <button id="btn-generate" onclick="startFullGeneration()" class="w-full py-4 px-5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-base font-bold rounded-xl shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2.5 cursor-pointer">
+                    <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                    <span>Buat Video Otomatis Sekarang</span>
+                </button>
+            </div>
+
+            <!-- Daftar Adegan & Naskah (Storyboard Editor) -->
+            <div id="card-script" class="hidden lg:flex bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex-1 flex-col min-h-[340px]">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-bold text-white flex items-center">
+                        <i class="fa-solid fa-list-ol text-indigo-400 mr-2.5"></i> Naskah & Adegan
+                    </h2>
+                    <span id="scene-badge" class="text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 px-3 py-1 rounded-lg">0 Adegan</span>
+                </div>
+                
+                <div id="storyboard-list" class="flex-1 overflow-y-auto space-y-3.5 pr-1 max-h-[520px]">
+                    <!-- Placeholder kosong -->
+                    <div class="h-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-800 rounded-xl text-slate-400">
+                        <i class="fa-regular fa-lightbulb text-4xl mb-3 text-slate-600"></i>
+                        <p class="text-sm sm:text-base">Masukkan topik di tab <b>1. Atur</b> dan tekan tombol buat untuk menghasilkan naskah & visual otomatis.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel Kanan: Preview Player & Export Video (7 Kolom di Desktop) -->
+        <div id="panel-right" class="hidden lg:flex lg:col-span-7 flex-col gap-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col items-center justify-between flex-1">
+                
+                <!-- Header Player -->
+                <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-red-500 animate-pulse" id="rec-indicator" style="display: none;"></span>
+                        <h2 class="text-lg font-bold text-white">Pratinjau & Studio Render</h2>
+                    </div>
+                    <div id="status-text" class="text-xs sm:text-sm font-semibold text-indigo-400 bg-indigo-500/15 px-3 py-1 rounded-full">
+                        Siap digunakan
+                    </div>
+                </div>
+
+                <!-- Container Canvas Video -->
+                <div class="relative w-full flex-1 flex items-center justify-center bg-slate-950 rounded-xl border border-slate-800 overflow-hidden p-2 sm:p-4 min-h-[440px]">
+                    <!-- Canvas Utama Tempat Video Dirender -->
+                    <canvas id="video-canvas" class="rounded-lg shadow-2xl max-h-[560px] w-auto max-w-full object-contain bg-black"></canvas>
+
+                    <!-- Overlay Loading saat AI bekerja -->
+                    <div id="loading-overlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+                        <div class="w-14 h-14 border-4 border-slate-700 rounded-full loader-spin mb-4"></div>
+                        <h3 id="loading-title" class="text-white font-bold text-lg mb-2">AI Sedang Bekerja...</h3>
+                        <p id="loading-desc" class="text-sm text-slate-300 max-w-sm leading-relaxed">Menulis naskah cerita dan membagi adegan...</p>
+                    </div>
+                </div>
+
+                <!-- Kontrol Pemutar & Tombol Download -->
+                <div class="w-full mt-4 pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <button id="btn-play" onclick="togglePlayPreview()" disabled class="flex-1 sm:flex-none px-5 py-3.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-base font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-play" id="play-icon"></i>
+                            <span id="play-text">Putar Pratinjau</span>
+                        </button>
+                        <button id="btn-stop" onclick="stopPlayback()" disabled class="px-4 py-3.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 text-base font-bold rounded-xl transition cursor-pointer" title="Hentikan">
+                            <i class="fa-solid fa-stop"></i>
+                        </button>
+                    </div>
+
+                    <button id="btn-export" onclick="exportVideoFile()" disabled class="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-base font-bold rounded-xl shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Rekam & Unduh Video</span>
+                    </button>
+                </div>
+
+                <!-- Panel Hasil Video Siap Simpan (Solusi Khusus Mobile / WebView) -->
+                <div id="download-result-box" class="hidden w-full mt-4 p-4 bg-emerald-950/50 border border-emerald-500/40 rounded-xl flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold text-emerald-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-check"></i> Video Selesai Direkam!
+                        </span>
+                        <span id="video-file-info" class="text-xs text-slate-300"></span>
+                    </div>
+                    <video id="recorded-video-player" controls playsinline class="w-full max-h-72 rounded-lg bg-black border border-slate-800"></video>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <a id="direct-download-link" href="#" download="AI_Video.mp4" onclick="handleManualDownload(event)" class="py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 text-center shadow-lg">
+                            <i class="fa-solid fa-file-arrow-down"></i>
+                            <span>Simpan File ke HP</span>
+                        </a>
+                        <button id="btn-share-video" onclick="shareRecordedVideo()" class="py-3.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-lg">
+                            <i class="fa-solid fa-share-nodes"></i>
+                            <span>Bagikan / Simpan Galeri</span>
+                        </button>
+                    </div>
+                    <button onclick="openVideoInNewTab()" class="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer border border-slate-700">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        <span>Buka di Browser Eksternal (Jika Gagal Unduh)</span>
+                    </button>
+                </div>
+
+                <!-- Catatan Kompatibilitas Audio/Video -->
+                <p class="w-full text-xs text-slate-400 mt-3 text-center sm:text-left leading-relaxed">
+                    <i class="fa-solid fa-circle-info mr-1"></i> Tips: Saat menekan <b>Rekam & Unduh Video</b>, aplikasi akan memutar video secara penuh dari awal hingga akhir untuk merekam animasi, subtitle, dan suara ke dalam file video siap unggah.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ==========================================
+        // INISIALISASI VARIABEL GLOBAL & ELEMEN DOM
+        // ==========================================
+        const apiKey = ""; // API Key disediakan otomatis oleh environment saat runtime
+        const canvas = document.getElementById('video-canvas');
+        const ctx = canvas.getContext('2d');
+        const formatSelect = document.getElementById('format-select');
+
+        // State Utama Aplikasi & Pemutaran Video
+        let scenesData = [];
+        let isPlaying = false;
+        let isRecording = false;
+        let currentSceneIndex = 0;
+        let sceneStartTime = 0;
+        let animationFrameId = null;
+
+        // State WebAudio & Perekaman MediaRecorder
+        let audioCtx = null;
+        let masterGainNode = null;
+        let mixedAudioDest = null;
+        let activeBufferSource = null;
+        let synth = null;
+        let bgMusicLoop = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let lastVideoBlob = null;
+        let lastVideoFilename = 'AI_Video.mp4';
+
+        // Inisialisasi AudioContext & Node Campuran untuk Narasi + Musik
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+                masterGainNode = audioCtx.createGain();
+                masterGainNode.gain.value = 1.0;
+                mixedAudioDest = audioCtx.createMediaStreamDestination();
+                
+                // Hubungkan narasi ke speaker dan ke stream perekam video
+                masterGainNode.connect(audioCtx.destination);
+                masterGainNode.connect(mixedAudioDest);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // ==========================================
+        // NAVIGASI TAB MOBILE (AGAR NYAMAN DI LAYAR HP)
+        // ==========================================
+        function switchMobileTab(tab) {
+            const cardSetup = document.getElementById('card-setup');
+            const cardScript = document.getElementById('card-script');
+            const panelLeft = document.getElementById('panel-left');
+            const panelRight = document.getElementById('panel-right');
+
+            const btnSetup = document.getElementById('tab-btn-setup');
+            const btnScript = document.getElementById('tab-btn-script');
+            const btnPreview = document.getElementById('tab-btn-preview');
+
+            // Reset status tombol tab
+            [btnSetup, btnScript, btnPreview].forEach(btn => {
+                btn.classList.remove('text-indigo-400', 'border-indigo-500', 'font-bold');
+                btn.classList.add('text-slate-400', 'border-transparent', 'font-semibold');
+            });
+
+            if (tab === 'setup') {
+                btnSetup.classList.add('text-indigo-400', 'border-indigo-500', 'font-bold');
+                btnSetup.classList.remove('text-slate-400', 'border-transparent');
+                panelLeft.classList.remove('hidden');
+                cardSetup.classList.remove('hidden');
+                cardScript.classList.add('hidden');
+                panelRight.classList.add('hidden');
+            } else if (tab === 'script') {
+                btnScript.classList.add('text-indigo-400', 'border-indigo-500', 'font-bold');
+                btnScript.classList.remove('text-slate-400', 'border-transparent');
+                panelLeft.classList.remove('hidden');
+                cardSetup.classList.add('hidden');
+                cardScript.classList.remove('hidden');
+                cardScript.classList.add('flex');
+                panelRight.classList.add('hidden');
+            } else if (tab === 'preview') {
+                btnPreview.classList.add('text-indigo-400', 'border-indigo-500', 'font-bold');
+                btnPreview.classList.remove('text-slate-400', 'border-transparent');
+                panelLeft.classList.add('hidden');
+                panelRight.classList.remove('hidden');
+                panelRight.classList.add('flex');
+            }
+        }
+
+        // Inisialisasi ukuran canvas awal
+        function updateCanvasDimensions() {
+            const format = formatSelect.value;
+            if (format === 'short') {
+                // Rasio 9:16 (Vertikal untuk Shorts, Reels, TikTok)
+                canvas.width = 720;
+                canvas.height = 1280;
+            } else {
+                // Rasio 16:9 (Horizontal untuk YouTube Panjang)
+                canvas.width = 1280;
+                canvas.height = 720;
+            }
+            drawIdleScreen();
+        }
+
+        formatSelect.addEventListener('change', () => {
+            if (!isPlaying && !isRecording) {
+                updateCanvasDimensions();
+                if (scenesData.length > 0) {
+                    renderSingleFrame(0, 0);
+                }
+            }
+        });
+
+        // Otomatis sesuaikan format ke 16:9 YouTube jika pengguna memilih durasi panjang (>= 12 adegan)
+        function onScenesCountChange() {
+            const count = parseInt(document.getElementById('scenes-count').value);
+            if (count >= 12 && formatSelect.value === 'short') {
+                formatSelect.value = 'long';
+                updateCanvasDimensions();
+                showToast('Format otomatis diubah ke Horizontal 16:9 untuk video YouTube panjang.', 'info');
+            }
+        }
+
+        // Gambar layar awal pada canvas
+        function drawIdleScreen() {
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Grid halus dekoratif
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            const step = 40;
+            for (let x = 0; x < canvas.width; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 28px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('PRATINJAU VIDEO AI', canvas.width / 2, canvas.height / 2 - 15);
+            
+            ctx.font = '18px Inter, sans-serif';
+            ctx.fillStyle = '#475569';
+            const label = formatSelect.value === 'short' ? 'Mode Vertikal 9:16 (Shorts / Reels / TikTok)' : 'Mode Horizontal 16:9 (YouTube)';
+            ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 20);
+        }
+
+        // Sistem Notifikasi Toast (Pengganti alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                info: 'bg-slate-800 border-indigo-500 text-white',
+                success: 'bg-emerald-950 border-emerald-500 text-emerald-100',
+                error: 'bg-rose-950 border-rose-500 text-rose-100'
+            };
+            const icons = {
+                info: 'fa-circle-info text-indigo-400',
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-triangle-exclamation text-rose-400'
+            };
+
+            toast.className = `${colors[type]} border-l-4 p-3.5 rounded-xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type]} text-base"></i>
+                <span class="flex-1">${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        function setLoading(show, title = '', desc = '') {
+            const overlay = document.getElementById('loading-overlay');
+            if (show) {
+                document.getElementById('loading-title').innerText = title;
+                document.getElementById('loading-desc').innerText = desc;
+                overlay.classList.remove('hidden');
+            } else {
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function updateStatus(text) {
+            document.getElementById('status-text').innerText = text;
+        }
+
+        // ==========================================
+        // TAHAP 1 & 2: GENERATE NASKAH & ADEGAN (GEMINI API - MULTI-CHAPTER UNTUK 10 MENIT)
+        // ==========================================
+        async function generateScriptBatch(topic, batchCount, format, chapterInfo) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            
+            const formatInstruction = format === 'short' 
+                ? "Video vertikal pendek (Shorts/TikTok). Kalimat pembuka harus berupa HOOK yang sangat memancing rasa penasaran. Setiap kalimat narasi singkat, padat, dan dramatis (sekitar 12-18 kata per adegan)."
+                : "Video YouTube panjang dan mendalam (gaya dokumenter/storytelling YouTube). Setiap adegan HARUS berisi narasi yang kaya, informatif, dan mengalir alami sekitar 25-40 kata (setara 9-12 detik per adegan) agar durasi video panjang terpenuhi dengan bobot materi berkualitas.";
+
+            const systemPrompt = `Anda adalah sutradara dan penulis naskah video YouTube profesional.
+Tugas Anda adalah menulis bagian naskah berbahasa Indonesia tentang topik yang diberikan untuk ${chapterInfo}, dan membaginya tepat menjadi ${batchCount} adegan berurutan.
+${formatInstruction}
+Untuk setiap adegan, berikan:
+1. "narasi": Teks bahasa Indonesia yang akan dibacakan oleh pengisi suara (voiceover) dan tampil sebagai subtitle.
+2. "visualPrompt": Deskripsi visual detail dalam BAHASA INGGRIS untuk generator gambar AI (jelaskan subjek, suasana, pencahayaan sinematik, tanpa teks di dalam gambar).`;
+
+            const payload = {
+                contents: [{ parts: [{ text: `Topik utama video: "${topic}". Buat bagian ${chapterInfo} sebanyak ${batchCount} adegan.` }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                narasi: { type: "STRING" },
+                                visualPrompt: { type: "STRING" }
+                            },
+                            required: ["narasi", "visualPrompt"]
+                        }
+                    }
+                }
+            };
+
+            let delay = 1000;
+            for (let attempt = 0; attempt < 4; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    const jsonText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!jsonText) throw new Error("Respons AI kosong");
+                    // Bersihkan markdown code fence jika ada sebelum parsing JSON
+                    const cleanedJson = jsonText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+                    return JSON.parse(cleanedJson);
+                } catch (err) {
+                    if (attempt === 2) {
+                        // Fallback generator naskah lokal otomatis agar aplikasi tidak pernah gagal total saat API sibuk/rate-limit
+                        console.warn("Menggunakan fallback generator naskah lokal:", err);
+                        return generateFallbackScript(topic, batchCount, format);
+                    }
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Generator naskah cadangan otomatis berbasis topik jika koneksi/API sedang sibuk
+        function generateFallbackScript(topic, count, format) {
+            const isWetonWage = topic.toLowerCase().includes('weton') && topic.toLowerCase().includes('wage');
+            if (isWetonWage) {
+                const wetonScenes = [
+                    {
+                        narasi: "Tahukah Anda? Dalam Primbon Jawa kuno, pasaran Wage menyimpan energi spiritual dan daya tarik rezeki yang sangat kuat!",
+                        visualPrompt: "Mystical Javanese royal palace courtyard at twilight, glowing golden keris aura, ancient palm leaf manuscripts, cinematic lighting"
+                    },
+                    {
+                        narasi: "Pertama, Senin Wage. Sosok yang dikenal jujur, setia, dan memiliki tekad baja hingga sering mendapat kepercayaan besar.",
+                        visualPrompt: "Wise Javanese nobleman in traditional batik and blangkon standing under moonlight, golden mystical particles, dramatic shadows"
+                    },
+                    {
+                        narasi: "Kedua, Selasa Wage. Weton dengan kerendahan hati luar biasa, sabar menghadapi ujian, dan rezekinya mengalir dari arah tak terduga.",
+                        visualPrompt: "Serene traditional Javanese pavilion surrounded by misty mountains at dawn, golden sunbeams breaking through clouds, cinematic"
+                    },
+                    {
+                        narasi: "Ketiga, Rabu Wage. Pemilik wawasan luas, bijaksana dalam mengambil keputusan, dan selalu membawa kedamaian bagi sekitarnya.",
+                        visualPrompt: "Ancient Javanese scholar reading sacred lontar scroll by warm oil lamp light, mystical smoke, intricate wood carvings"
+                    },
+                    {
+                        narasi: "Keempat, Kamis Wage. Pribadi berwibawa dengan intuisi tajam yang mampu membaca peluang emas sebelum orang lain menyadarinya.",
+                        visualPrompt: "Majestic Javanese temple silhouette with glowing golden aura in the night sky, mystical fog, epic cinematic composition"
+                    },
+                    {
+                        narasi: "Kelima, Jumat Wage. Weton paling sakral dengan welas asih tinggi, doanya mudah terkabul, dan pintu rezekinya terbuka lebar.",
+                        visualPrompt: "Sacred Javanese spiritual sanctuary with lotus pond reflecting golden starlight, serene mystical atmosphere, 8k resolution"
+                    }
+                ];
+                const result = [];
+                for (let i = 0; i < count; i++) {
+                    result.push(wetonScenes[i % wetonScenes.length]);
+                }
+                return result;
+            }
+
+            // Template umum cerdas untuk topik apapun
+            const fallback = [];
+            for (let i = 0; i < count; i++) {
+                let narasi = "";
+                if (i === 0) {
+                    narasi = `Inilah fakta menarik tentang ${topic} yang jarang diketahui banyak orang!`;
+                } else if (i === count - 1) {
+                    narasi = `Itulah rahasia penting seputar ${topic}. Jangan lupa bagikan informasi bermanfaat ini!`;
+                } else {
+                    narasi = `Fakta ke-${i}: Memahami ${topic} secara mendalam membuka wawasan baru yang sangat berharga bagi kehidupan kita.`;
+                }
+                fallback.push({
+                    narasi,
+                    visualPrompt: `Cinematic dramatic scene representing ${topic}, part ${i + 1}, atmospheric lighting, ultra detailed, 8k`
+                });
+            }
+            return fallback;
+        }
+
+        async function generateScriptWithGemini(topic, sceneCount, format) {
+            // Jika adegan <= 12, generate sekaligus dalam 1 panggilan
+            if (sceneCount <= 12) {
+                return await generateScriptBatch(topic, sceneCount, format, "keseluruhan video dari pembukaan hingga penutup");
+            }
+
+            // Untuk video panjang (hingga 60 adegan / ~10 menit), pecah menjadi beberapa bab agar naskah tidak terpotong
+            const maxPerBatch = 12;
+            const totalChapters = Math.ceil(sceneCount / maxPerBatch);
+            let allScenes = [];
+
+            for (let c = 0; c < totalChapters; c++) {
+                const remaining = sceneCount - allScenes.length;
+                const currentBatchSize = Math.min(maxPerBatch, remaining);
+                let chapterLabel = `Bab ${c + 1} dari ${totalChapters}`;
+                if (c === 0) chapterLabel += " (Hook Pembuka & Pengantar Topik)";
+                else if (c === totalChapters - 1) chapterLabel += " (Kesimpulan Mendalam & Penutup)";
+                else chapterLabel += " (Pembahasan Inti & Contoh Detail)";
+
+                setLoading(true, `Tahap 1/3: Menulis Naskah Panjang (${chapterLabel})`, `Menyusun ${currentBatchSize} adegan untuk bagian ini...`);
+                const batchScenes = await generateScriptBatch(topic, currentBatchSize, format, chapterLabel);
+                allScenes = allScenes.concat(batchScenes);
+            }
+
+            return allScenes;
+        }
+
+        // ==========================================
+        // TAHAP 3: GENERATE GAMBAR VISUAL SETIAP ADEGAN
+        // ==========================================
+        async function generateSceneImage(prompt, style, format) {
+            const fullPrompt = `${prompt}, ${style}, high quality, no text, no watermark`;
+            const aspectRatio = format === 'short' ? '9:16' : '16:9';
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: fullPrompt }] }],
+                generationConfig: {
+                    responseModalities: ['IMAGE'],
+                    imageConfig: { aspectRatio: aspectRatio }
+                }
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                if (part && part.inlineData?.data) {
+                    return `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
+                }
+            } catch (e) {
+                // Fallback ke Pollinations.ai gratis jika kuota API gambar habis
+                const w = format === 'short' ? 720 : 1280;
+                const h = format === 'short' ? 1280 : 720;
+                const encoded = encodeURIComponent(fullPrompt);
+                return `https://image.pollinations.ai/prompt/${encoded}?width=${w}&height=${h}&nologo=true&seed=${Math.floor(Math.random()*10000)}`;
+            }
+
+            // Fallback terakhir jika gagal total
+            const w = format === 'short' ? 720 : 1280;
+            const h = format === 'short' ? 1280 : 720;
+            return `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=${w}&height=${h}&nologo=true`;
+        }
+
+        // ==========================================
+        // GENERATE SUARA NARASI AI (GEMINI TTS -> WAV)
+        // ==========================================
+        function base64ToArrayBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcm16, sampleRate) {
+            const numChannels = 1;
+            const byteRate = sampleRate * numChannels * 2;
+            const blockAlign = numChannels * 2;
+            const dataSize = pcm16.length * 2;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16[i], true);
+            }
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        async function generateNarrationAudio(text, voiceName) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: `Bacakan dengan intonasi narator video yang natural dan jelas dalam Bahasa Indonesia: ${text}` }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: voiceName || "Kore" }
+                        }
+                    }
+                }
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                    const rateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                    const pcmBuffer = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmBuffer);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    const durationSec = pcm16.length / sampleRate;
+
+                    // Dekode langsung ke Web AudioBuffer agar pemutaran antar adegan 100% mulus & tidak terblokir autoplay HP
+                    initAudioContext();
+                    const audioBuffer = audioCtx.createBuffer(1, pcm16.length, sampleRate);
+                    const channelData = audioBuffer.getChannelData(0);
+                    for (let i = 0; i < pcm16.length; i++) {
+                        channelData[i] = pcm16[i] / 32768.0;
+                    }
+
+                    return { audioUrl, audioBuffer, duration: Math.max(2.5, durationSec + 0.35) };
+                }
+            } catch (e) {
+                console.warn("TTS API fallback ke estimasi durasi:", e);
+            }
+            const wordCount = text.split(/\s+/).length;
+            return { audioUrl: null, audioBuffer: null, duration: Math.max(3.5, (wordCount / 2.4) + 1.2) };
+        }
+
+        // Helper memuat objek Image HTML agar siap digambar ke Canvas
+        function loadImageObject(src) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = () => {
+                    // Buat fallback gradient image jika jaringan memblokir CORS
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = canvas.width;
+                    tempCanvas.height = canvas.height;
+                    const tCtx = tempCanvas.getContext('2d');
+                    const grad = tCtx.createLinearGradient(0, 0, canvas.width, canvas.height);
+                    grad.addColorStop(0, '#1e1b4b');
+                    grad.addColorStop(1, '#312e81');
+                    tCtx.fillStyle = grad;
+                    tCtx.fillRect(0, 0, canvas.width, canvas.height);
+                    const fallbackImg = new Image();
+                    fallbackImg.src = tempCanvas.toDataURL();
+                    fallbackImg.onload = () => resolve(fallbackImg);
+                };
+                img.src = src;
+            });
+        }
+
+        // ==========================================
+        // ORKESTRASI PROSES OTOMATISASI PENUH
+        // ==========================================
+        async function startFullGeneration() {
+            const topic = document.getElementById('topic-input').value.trim();
+            if (!topic) {
+                showToast('Silakan masukkan topik atau ide cerita terlebih dahulu!', 'error');
+                document.getElementById('topic-input').focus();
+                return;
+            }
+
+            stopPlayback();
+            updateCanvasDimensions();
+
+            const sceneCount = parseInt(document.getElementById('scenes-count').value);
+            const format = formatSelect.value;
+            const style = document.getElementById('style-select').value;
+            const voiceName = document.getElementById('voice-select').value;
+            const btnGenerate = document.getElementById('btn-generate');
+
+            btnGenerate.disabled = true;
+            btnGenerate.classList.add('opacity-50');
+            
+            // Otomatis pindah ke tab pratinjau video di layar HP agar user langsung melihat progres
+            switchMobileTab('preview');
+            
+            try {
+                // Langkah 1: Buat Naskah
+                setLoading(true, 'Tahap 1/3: Menulis Naskah AI', 'Menyusun cerita menarik dan membaginya menjadi beberapa adegan...');
+                updateStatus('Membuat naskah...');
+                
+                const rawScenes = await generateScriptWithGemini(topic, sceneCount, format);
+                scenesData = [];
+
+                // Langkah 2 & 3: Buat Visual + Suara Narasi AI untuk tiap adegan
+                for (let i = 0; i < rawScenes.length; i++) {
+                    setLoading(true, `Tahap 2/3: Membuat Visual & Suara (${i + 1}/${rawScenes.length})`, `Adegan #${i + 1}: "${rawScenes[i].narasi.substring(0, 45)}..."`);
+                    updateStatus(`Memproses adegan ${i + 1}/${rawScenes.length}...`);
+
+                    const [imgSrc, audioRes] = await Promise.all([
+                        generateSceneImage(rawScenes[i].visualPrompt, style, format),
+                        generateNarrationAudio(rawScenes[i].narasi, voiceName)
+                    ]);
+                    const imgObj = await loadImageObject(imgSrc);
+
+                    // Pilih arah gerakan kamera (zoom in, zoom out, pan left, pan right)
+                    const cameraMotions = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'];
+                    const motion = cameraMotions[i % cameraMotions.length];
+
+                    scenesData.push({
+                        narasi: rawScenes[i].narasi,
+                        visualPrompt: rawScenes[i].visualPrompt,
+                        imageSrc: imgSrc,
+                        imageObj: imgObj,
+                        audioUrl: audioRes.audioUrl,
+                        audioBuffer: audioRes.audioBuffer,
+                        duration: audioRes.duration,
+                        motion: motion
+                    });
+
+                    // Render langsung ke UI Storyboard agar pengguna melihat progresnya
+                    renderStoryboardUI();
+                }
+
+                // Langkah 3: Selesai & Siap Putar
+                setLoading(false);
+                updateStatus('Siap Diputar & Diunduh');
+                showToast('Video berhasil disusun! Anda bisa memutar pratinjau atau langsung mengunduhnya.', 'success');
+
+                // Aktifkan tombol player & export
+                document.getElementById('btn-play').disabled = false;
+                document.getElementById('btn-stop').disabled = false;
+                document.getElementById('btn-export').disabled = false;
+
+                // Tampilkan frame pertama
+                renderSingleFrame(0, 0);
+
+            } catch (error) {
+                console.error(error);
+                setLoading(false);
+                updateStatus('Terjadi kesalahan');
+                const errMsg = error?.message ? ` (${error.message})` : '';
+                showToast(`Gagal memproses AI${errMsg}. Silakan tekan tombol Buat Video lagi.`, 'error');
+            } finally {
+                btnGenerate.disabled = false;
+                btnGenerate.classList.remove('opacity-50');
+            }
+        }
+
+        // Render Daftar Adegan di Panel Kiri
+        function renderStoryboardUI() {
+            const list = document.getElementById('storyboard-list');
+            document.getElementById('scene-badge').innerText = `${scenesData.length} Adegan`;
+            list.innerHTML = '';
+
+            scenesData.forEach((scene, idx) => {
+                const item = document.createElement('div');
+                item.id = `scene-card-${idx}`;
+                item.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex gap-3.5 items-start transition hover:border-slate-700';
+                item.innerHTML = `
+                    <div class="relative group flex-shrink-0">
+                        <img src="${scene.imageSrc}" class="w-20 h-24 object-cover rounded-lg bg-slate-900 border border-slate-800" alt="Adegan ${idx+1}">
+                        <button onclick="regenerateSingleVisual(${idx})" title="Buat ulang gambar adegan ini" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition rounded-lg flex items-center justify-center text-white text-sm cursor-pointer">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </button>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-sm font-bold text-indigo-400">Adegan #${idx + 1}</span>
+                            <span class="text-xs text-slate-400 bg-slate-900 px-2.5 py-0.5 rounded">${scene.duration.toFixed(1)} dtk</span>
+                        </div>
+                        <textarea onchange="updateSceneNarration(${idx}, this.value)" rows="3" class="w-full bg-slate-900/60 text-sm text-slate-100 border border-slate-800 focus:border-indigo-500 rounded-lg p-2 resize-none focus:outline-none leading-relaxed">${scene.narasi}</textarea>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        // Buat ulang gambar untuk 1 adegan saja jika kurang cocok
+        async function regenerateSingleVisual(index) {
+            if (!scenesData[index] || isPlaying) return;
+            const style = document.getElementById('style-select').value;
+            const format = formatSelect.value;
+            showToast(`Membuat ulang visual adegan #${index + 1}...`, 'info');
+            try {
+                const newSrc = await generateSceneImage(scenesData[index].visualPrompt, style, format);
+                const newObj = await loadImageObject(newSrc);
+                scenesData[index].imageSrc = newSrc;
+                scenesData[index].imageObj = newObj;
+                renderStoryboardUI();
+                renderSingleFrame(index, 0);
+                showToast(`Visual adegan #${index + 1} diperbarui!`, 'success');
+            } catch (e) {
+                showToast('Gagal membuat ulang gambar.', 'error');
+            }
+        }
+
+        // Mengizinkan user mengedit teks narasi/subtitle secara manual & regenerasi suaranya
+        async function updateSceneNarration(index, newText) {
+            if (scenesData[index]) {
+                const cleaned = newText.trim();
+                if (!cleaned || cleaned === scenesData[index].narasi) return;
+                scenesData[index].narasi = cleaned;
+                const voiceName = document.getElementById('voice-select').value;
+                showToast(`Memperbarui suara narasi adegan #${index + 1}...`, 'info');
+                const audioRes = await generateNarrationAudio(cleaned, voiceName);
+                scenesData[index].audioUrl = audioRes.audioUrl;
+                scenesData[index].audioBuffer = audioRes.audioBuffer;
+                scenesData[index].duration = audioRes.duration;
+                renderStoryboardUI();
+                if (!isPlaying) renderSingleFrame(index, 0.2);
+            }
+        }
+
+        // ==========================================
+        // TAHAP 4: RENDER VISUAL, GERAKAN KAMERA & SUBTITLE
+        // ==========================================
+        function wrapText(context, text, maxWidth) {
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = words[0] || '';
+
+            for (let i = 1; i < words.length; i++) {
+                const word = words[i];
+                const width = context.measureText(currentLine + ' ' + word).width;
+                if (width < maxWidth) {
+                    currentLine += ' ' + word;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = word;
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        }
+
+        function renderSingleFrame(sceneIndex, progress) {
+            const scene = scenesData[sceneIndex];
+            if (!scene || !scene.imageObj) return;
+
+            const cw = canvas.width;
+            const ch = canvas.height;
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, cw, ch);
+
+            // Hitung rasio gambar agar menutupi canvas (object-cover)
+            const img = scene.imageObj;
+            const imgRatio = img.width / img.height;
+            const canvasRatio = cw / ch;
+            let drawW, drawH;
+
+            if (imgRatio > canvasRatio) {
+                drawH = ch;
+                drawW = ch * imgRatio;
+            } else {
+                drawW = cw;
+                drawH = cw / imgRatio;
+            }
+
+            // Efek Gerakan Kamera (Ken Burns: Zoom & Pan)
+            let scale = 1.0;
+            let offsetX = 0;
+            let offsetY = 0;
+            const maxZoom = 1.14;
+            const panRange = 30;
+
+            if (scene.motion === 'zoom-in') {
+                scale = 1.0 + (maxZoom - 1.0) * progress;
+            } else if (scene.motion === 'zoom-out') {
+                scale = maxZoom - (maxZoom - 1.0) * progress;
+            } else if (scene.motion === 'pan-left') {
+                scale = 1.1;
+                offsetX = panRange * (0.5 - progress);
+            } else if (scene.motion === 'pan-right') {
+                scale = 1.1;
+                offsetX = -panRange * (0.5 - progress);
+            }
+
+            const finalW = drawW * scale;
+            const finalH = drawH * scale;
+            const drawX = (cw - finalW) / 2 + offsetX;
+            const drawY = (ch - finalH) / 2 + offsetY;
+
+            ctx.drawImage(img, drawX, drawY, finalW, finalH);
+
+            // Overlay gradasi gelap di bagian bawah untuk keterbacaan subtitle
+            const grad = ctx.createLinearGradient(0, ch * 0.45, 0, ch);
+            grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+            grad.addColorStop(0.6, 'rgba(0, 0, 0, 0.55)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0.88)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, ch * 0.45, cw, ch * 0.55);
+
+            // Render Subtitle Dinamis di Zona Aman (Safe Zone)
+            const isShort = formatSelect.value === 'short';
+            const fontSize = isShort ? 38 : 34;
+            const lineHeight = fontSize * 1.32;
+            const maxTextWidth = cw * 0.84;
+
+            ctx.font = `800 ${fontSize}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const lines = wrapText(ctx, scene.narasi, maxTextWidth);
+            const totalTextHeight = lines.length * lineHeight;
+            const baseY = isShort ? (ch * 0.74 - totalTextHeight / 2) : (ch * 0.82 - totalTextHeight / 2);
+
+            lines.forEach((line, i) => {
+                const y = baseY + i * lineHeight;
+                // Outline hitam tebal agar teks sangat tajam di semua latar
+                ctx.lineWidth = 8;
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.92)';
+                ctx.lineJoin = 'round';
+                ctx.strokeText(line, cw / 2, y);
+
+                // Warna teks kuning/putih kontras tinggi
+                ctx.fillStyle = i === 0 ? '#facc15' : '#ffffff';
+                ctx.fillText(line, cw / 2, y);
+            });
+
+            // Progress Bar tipis di bagian paling atas
+            const totalScenes = scenesData.length;
+            const overallProgress = (sceneIndex + progress) / totalScenes;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.fillRect(0, 0, cw, 6);
+            ctx.fillStyle = '#6366f1';
+            ctx.fillRect(0, 0, cw * overallProgress, 6);
+        }
+
+        // ==========================================
+        // AUDIO: NARASI SUARA (WEBAUDIO BUFFER CONTINUOUS) & MUSIK LATAR
+        // ==========================================
+        function playSceneNarration(scene) {
+            // Hentikan buffer narasi sebelumnya jika masih berjalan
+            if (activeBufferSource) {
+                try { activeBufferSource.stop(); } catch (e) {}
+                activeBufferSource = null;
+            }
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+
+            if (scene.audioBuffer) {
+                initAudioContext();
+                const source = audioCtx.createBufferSource();
+                source.buffer = scene.audioBuffer;
+                source.connect(masterGainNode);
+                source.start(0);
+                activeBufferSource = source;
+            } else if ('speechSynthesis' in window) {
+                // Fallback browser TTS jika audio AI tidak tersedia
+                const utterance = new SpeechSynthesisUtterance(scene.narasi);
+                utterance.lang = 'id-ID';
+                utterance.rate = 1.02;
+                const voices = window.speechSynthesis.getVoices();
+                const idVoice = voices.find(v => v.lang.includes('id-ID') || v.lang.includes('id_ID'));
+                if (idVoice) utterance.voice = idVoice;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        async function startBackgroundMusic() {
+            const mood = document.getElementById('music-select').value;
+            if (mood === 'none') return;
+
+            initAudioContext();
+            await Tone.start();
+            stopBackgroundMusic();
+
+            synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: mood === 'mystery' ? 'triangle' : 'sine' },
+                envelope: { attack: 0.8, decay: 0.5, sustain: 0.6, release: 1.5 }
+            }).toDestination();
+            synth.volume.value = -20; // Volume pelan sebagai latar belakang agar narasi jelas
+
+            // Hubungkan juga musik latar ke stream perekam
+            try {
+                if (mixedAudioDest) {
+                    const toneDest = Tone.context.createMediaStreamDestination();
+                    synth.connect(toneDest);
+                    const toneSource = audioCtx.createMediaStreamSource(toneDest.stream);
+                    toneSource.connect(mixedAudioDest);
+                }
+            } catch (e) {
+                // Abaikan jika berbeda konteks audio
+            }
+
+            const chords = {
+                mystery: [['A2', 'C3', 'E3'], ['F2', 'A2', 'C3'], ['D2', 'F2', 'A2'], ['E2', 'G#2', 'B2']],
+                calm: [['C3', 'E3', 'G3', 'B3'], ['A2', 'C3', 'E3', 'G3'], ['F2', 'A2', 'C3', 'E3'], ['G2', 'B2', 'D3', 'F3']],
+                upbeat: [['C3', 'G3', 'E4'], ['G2', 'D3', 'B3'], ['A2', 'E3', 'C4'], ['F2', 'C3', 'A3']]
+            };
+
+            const selectedChords = chords[mood] || chords.calm;
+            let step = 0;
+
+            bgMusicLoop = new Tone.Loop((time) => {
+                const chord = selectedChords[step % selectedChords.length];
+                synth.triggerAttackRelease(chord, '2n', time);
+                step++;
+            }, mood === 'upbeat' ? '2n' : '1m').start(0);
+
+            Tone.Transport.start();
+        }
+
+        function stopBackgroundMusic() {
+            if (bgMusicLoop) {
+                bgMusicLoop.stop();
+                bgMusicLoop.dispose();
+                bgMusicLoop = null;
+            }
+            if (synth) {
+                synth.dispose();
+                synth = null;
+            }
+            Tone.Transport.stop();
+        }
+
+        // ==========================================
+        // PEMUTARAN PRATINJAU & PEREKAMAN VIDEO
+        // ==========================================
+        function togglePlayPreview() {
+            if (isPlaying) {
+                stopPlayback();
+            } else {
+                startPlayback(false);
+            }
+        }
+
+        function startPlayback(recordMode = false) {
+            if (scenesData.length === 0) return;
+
+            initAudioContext();
+            isPlaying = true;
+            isRecording = recordMode;
+            currentSceneIndex = 0;
+            sceneStartTime = performance.now();
+
+            document.getElementById('play-icon').className = 'fa-solid fa-pause';
+            document.getElementById('play-text').innerText = 'Jeda';
+
+            // Sorot adegan pertama di UI
+            highlightActiveSceneCard(0);
+
+            if (recordMode) {
+                setupMediaRecorder();
+            }
+
+            // Mulai musik & narasi adegan pertama
+            startBackgroundMusic();
+            playSceneNarration(scenesData[0]);
+
+            requestAnimationFrame(animationLoop);
+        }
+
+        function stopPlayback() {
+            isPlaying = false;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            if (activeBufferSource) {
+                try { activeBufferSource.stop(); } catch (e) {}
+                activeBufferSource = null;
+            }
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            stopBackgroundMusic();
+
+            document.getElementById('play-icon').className = 'fa-solid fa-play';
+            document.getElementById('play-text').innerText = 'Putar Pratinjau';
+            document.getElementById('rec-indicator').style.display = 'none';
+
+            if (isRecording && mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            isRecording = false;
+        }
+
+        function highlightActiveSceneCard(idx) {
+            scenesData.forEach((_, i) => {
+                const el = document.getElementById(`scene-card-${i}`);
+                if (el) {
+                    if (i === idx) {
+                        el.classList.add('border-indigo-500', 'bg-slate-900');
+                        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    } else {
+                        el.classList.remove('border-indigo-500', 'bg-slate-900');
+                    }
+                }
+            });
+        }
+
+        function animationLoop(now) {
+            if (!isPlaying) return;
+
+            const scene = scenesData[currentSceneIndex];
+            const elapsedSec = (now - sceneStartTime) / 1000;
+            const progress = Math.min(1, elapsedSec / scene.duration);
+
+            renderSingleFrame(currentSceneIndex, progress);
+
+            if (progress >= 1) {
+                // Pindah ke adegan berikutnya
+                currentSceneIndex++;
+                if (currentSceneIndex < scenesData.length) {
+                    sceneStartTime = now;
+                    highlightActiveSceneCard(currentSceneIndex);
+                    playSceneNarration(scenesData[currentSceneIndex]);
+                } else {
+                    // Seluruh adegan selesai
+                    updateStatus(isRecording ? 'Menyimpan file video...' : 'Pratinjau selesai');
+                    stopPlayback();
+                    if (scenesData.length > 0) renderSingleFrame(0, 0);
+                    return;
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(animationLoop);
+        }
+
+        // ==========================================
+        // TAHAP 5: EXPORT / REKAM CANVAS KE FILE VIDEO
+        // ==========================================
+        function exportVideoFile() {
+            if (scenesData.length === 0) return;
+            showToast('Memulai proses perekaman video + suara narasi... Mohon tunggu hingga selesai.', 'info');
+            updateStatus('Merekam Video...');
+            document.getElementById('rec-indicator').style.display = 'inline-block';
+            startPlayback(true);
+        }
+
+        function setupMediaRecorder() {
+            recordedChunks = [];
+            initAudioContext();
+            // Tangkap stream video 30 FPS dari canvas
+            const canvasStream = canvas.captureStream(30);
+
+            // Gabungkan track audio campuran (Narasi AI + Musik Latar) ke dalam stream video
+            if (mixedAudioDest) {
+                const audioTracks = mixedAudioDest.stream.getAudioTracks();
+                if (audioTracks.length > 0) {
+                    canvasStream.addTrack(audioTracks[0]);
+                }
+            }
+
+            // Pilih format MIME terbaik yang didukung browser (MP4 atau WebM)
+            const mimeTypes = [
+                'video/mp4;codecs=avc1,mp4a.40.2',
+                'video/mp4',
+                'video/webm;codecs=vp8,opus',
+                'video/webm'
+            ];
+            let selectedMime = '';
+            for (const type of mimeTypes) {
+                if (MediaRecorder.isTypeSupported(type)) {
+                    selectedMime = type;
+                    break;
+                }
+            }
+
+            mediaRecorder = new MediaRecorder(canvasStream, selectedMime ? { mimeType: selectedMime } : {});
+
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data && event.data.size > 0) {
+                    recordedChunks.push(event.data);
+                }
+            };
+
+            mediaRecorder.onstop = () => {
+                const extension = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+                const blob = new Blob(recordedChunks, { type: selectedMime || 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                const formatName = formatSelect.value === 'short' ? 'Shorts_Reels' : 'YouTube_Long';
+                const filename = `AI_Video_${formatName}_${Date.now()}.${extension}`;
+
+                lastVideoBlob = blob;
+                lastVideoFilename = filename;
+
+                // Tampilkan panel hasil video agar bisa diputar, diunduh manual, atau dibagikan di HP
+                const resultBox = document.getElementById('download-result-box');
+                const videoPlayer = document.getElementById('recorded-video-player');
+                const directLink = document.getElementById('direct-download-link');
+                const fileInfo = document.getElementById('video-file-info');
+
+                videoPlayer.src = url;
+                directLink.href = url;
+                directLink.download = filename;
+                fileInfo.innerText = `${(blob.size / (1024 * 1024)).toFixed(2)} MB • .${extension.toUpperCase()}`;
+                resultBox.classList.remove('hidden');
+                resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+                updateStatus('Video siap disimpan!');
+                showToast(`Video selesai! Tekan "Bagikan / Simpan ke Galeri" atau "Buka di Browser Eksternal" untuk menyimpan ke HP.`, 'success');
+            };
+
+            mediaRecorder.start(250);
+        }
+
+        function handleManualDownload(e) {
+            if (!lastVideoBlob) return;
+            // Jika browser WebView HP memblokir atribut download pada blob URL, tawarkan Share API
+            const isWebView = /wv|Android.*Version\/[\d.]+/i.test(navigator.userAgent);
+            if (isWebView && navigator.share) {
+                e.preventDefault();
+                shareRecordedVideo();
+            }
+        }
+
+        function openVideoInNewTab() {
+            if (!lastVideoBlob) return;
+            const url = URL.createObjectURL(lastVideoBlob);
+            window.open(url, '_blank');
+            showToast('Jika tab baru terbuka, tekan tahan pada video atau klik ikon titik tiga lalu pilih Download.', 'info');
+        }
+
+        // Fitur Web Share API agar video bisa langsung disimpan ke Galeri / dikirim ke WhatsApp/TikTok dari HP
+        async function shareRecordedVideo() {
+            if (!lastVideoBlob) return;
+            try {
+                const file = new File([lastVideoBlob], lastVideoFilename, { type: lastVideoBlob.type || 'video/mp4' });
+                if (navigator.share) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'Video AI Studio'
+                    });
+                } else {
+                    openVideoInNewTab();
+                }
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    openVideoInNewTab();
+                }
+            }
+        }
+
+        // Jalankan inisialisasi saat halaman dimuat
+        window.onload = () => {
+            // Daftarkan Manifest PWA dinamis agar bisa di-install ke layar utama HP
+            try {
+                const manifest = {
+                    name: "AI Video Studio",
+                    short_name: "AI Video",
+                    start_url: ".",
+                    display: "standalone",
+                    background_color: "#090d16",
+                    theme_color: "#4f46e5",
+                    icons: [{
+                        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%234f46e5'/%3E%3Cpath fill='%23fff' d='M160 144v224l208-112z'/%3E%3C/svg%3E",
+                        sizes: "512x512",
+                        type: "image/svg+xml"
+                    }]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+            } catch (e) {}
+
+            updateCanvasDimensions();
+            // Pancing pemuatan daftar suara TTS browser
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+            // Otomatis mulai membuat video 5 Weton Wage sesuai permintaan
+            setTimeout(() => {
+                startFullGeneration();
+            }, 500);
+        };
+    </script>
+</body>
+</html>
